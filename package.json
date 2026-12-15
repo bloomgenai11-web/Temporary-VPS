@@ -1,0 +1,13 @@
+{
+  "name": "vps-once",
+  "private": true,
+  "version": "1.0.0",
+  "description": "One Codespace, one shell, one countdown. No handoff.",
+  "main": "server.js",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "dotenv": "16.4.7",
+    "express": "4.21.2",
+    "ws": "8.18.0"
+  }
+}

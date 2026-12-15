@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.5.0/css/xterm.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #10110e; color: #e7e5df; }
+  body { display: flex; flex-direction: column; font-family: "IBM Plex Mono", monospace; }
+  header { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; color: #8d8b80; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+  #left { color: #e7e5df; }
+  #screen { flex: 1; min-height: 0; padding: 0 8px 8px; }
+  .xterm { height: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <div id="left">—</div>
+  <div id="state">connecting</div>
+</header>
+<div id="screen"></div>
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.5.0/lib/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit@0.10.0/lib/xterm-addon-fit.js"></script>
+<script>
+let endsAt = 0;
+function clock(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+}
+function paintClock() {
+  if (!endsAt) return;
+  const left = endsAt - Date.now();
+  document.getElementById('left').textContent = left > 0 ? clock(left) + ' left' : 'stopped';
+}
+async function sync() {
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    const data = await res.json();
+    endsAt = Date.now() + Number(data.leftMs || 0);
+    paintClock();
+  } catch (_) {}
+}
+
+const term = new Terminal({
+  cursorBlink: true,
+  fontFamily: '"IBM Plex Mono", monospace',
+  fontSize: 14,
+  theme: { background: '#10110e', foreground: '#e7e5df', cursor: '#e7e5df', selectionBackground: '#3a3c32' },
+});
+const fit = new FitAddon.FitAddon();
+term.loadAddon(fit);
+term.open(document.getElementById('screen'));
+fit.fit();
+
+const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+const socket = new WebSocket(proto + '//' + location.host + '/term');
+socket.binaryType = 'arraybuffer';
+const state = document.getElementById('state');
+socket.onopen = () => {
+  state.textContent = 'open';
+  fit.fit();
+  socket.send(JSON.stringify({ t: 'resize', cols: term.cols, rows: term.rows }));
+};
+socket.onclose = () => { state.textContent = 'closed'; };
+socket.onerror = () => { state.textContent = 'error'; };
+socket.onmessage = (event) => {
+  if (typeof event.data === 'string') term.write(event.data);
+  else term.write(new Uint8Array(event.data));
+};
+term.onData((data) => {
+  if (socket.readyState === 1) socket.send(data);
+});
+window.addEventListener('resize', () => {
+  fit.fit();
+  if (socket.readyState === 1) socket.send(JSON.stringify({ t: 'resize', cols: term.cols, rows: term.rows }));
+});
+sync();
+setInterval(sync, 15000);
+setInterval(paintClock, 1000);
+</script>
+</body>
+</html>
