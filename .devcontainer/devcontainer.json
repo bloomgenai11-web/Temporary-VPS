@@ -7,7 +7,9 @@
     "cpus": 4,
     "memory": "16gb"
   },
-  "forwardPorts": [3001],
+  "forwardPorts": [
+    3001
+  ],
   "portsAttributes": {
     "3001": {
       "label": "shell",
@@ -27,5 +29,12 @@
       }
     }
   },
-  "runArgs": ["--init"]
+  "runArgs": [
+    "--init"
+  ],
+  "features": {
+    "ghcr.io/devcontainers/features/sshd:1": {
+      "version": "latest"
+    }
+  }
 }
